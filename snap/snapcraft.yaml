@@ -12,7 +12,7 @@ description: |
   **FFMPEG Release**
   * ffmpeg, ffplay and ffprobe can be called directly
   * Libraries (and other files) available on 'ffmpeg' slot.
-  * 'mesa-2604' snap is required as dependency.
+  * 'mesa-2404' snap is required as dependency.
 
   **Post install commands required for apps to access media folders different than 'home' :**
 
@@ -32,7 +32,7 @@ license: MIT
 icon: icon.svg
 grade: stable
 confinement: strict
-base: core26
+base: core24
 adopt-info: ffmpeg
 platforms:
   amd64:
@@ -47,503 +47,143 @@ slots:
     interface: content
     read:
       - /
-      
-layout:
-  # alsa
-  /usr/share/alsa:
-    symlink: $SNAP/usr/share/alsa
 
 apps:
   ffmpeg:
     command: usr/bin/ffmpeg
     extensions: [gpu]
     command-chain:
-      - snap/command-chain/gpu-2604-wrapper
+      - snap/command-chain/gpu-2404-wrapper
     plugs:
       - network
       - network-bind
       - removable-media
       - home
-      - audio-playback
-      - audio-record
-      - alsa
-      - pulseaudio
-      - camera
-      - hardware-observe
     environment:
-      LD_LIBRARY_PATH: $SNAP/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/pulseaudio:$SNAP/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/openblas-pthread:$SNAP/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/samba:$LD_LIBRARY_PATH
-      LADSPA_PATH: $SNAP_DATA/ladspa-plugins:$SNAP/usr/lib/ladspa:$SNAP/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/ladspa:$LADSPA_PATH # users can add their plugins TODO: create ladspa-plugins folder
+      LD_LIBRARY_PATH: $SNAP/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/pulseaudio:$LD_LIBRARY_PATH
       
   ffplay:
     command: usr/bin/ffplay
     extensions: [gpu]
     command-chain:
-      - snap/command-chain/gpu-2604-wrapper
+      - snap/command-chain/gpu-2404-wrapper
     plugs:
       - network
       - network-bind
       - removable-media
       - home
-      - audio-playback
-      - audio-record
-      - alsa
-      - pulseaudio
-      - camera
-      - hardware-observe
-      - opengl
-      - wayland
-      - x11
-      - desktop
-      - desktop-legacy
     environment:
-      LD_LIBRARY_PATH: $SNAP/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/pulseaudio:$SNAP/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/openblas-pthread:$SNAP/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/samba:$SNAP/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/sdl2-classic:$LD_LIBRARY_PATH
-      LADSPA_PATH: $SNAP_DATA/ladspa-plugins:$SNAP/usr/lib/ladspa:$SNAP/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/ladspa:$LADSPA_PATH # users can add their plugins TODO: create ladspa-plugins folder
+      LD_LIBRARY_PATH: $SNAP/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/pulseaudio:$SNAP/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/sdl2-classic:$LD_LIBRARY_PATH
        
   ffprobe:
     command: usr/bin/ffprobe
     extensions: [gpu]
     command-chain:
-      - snap/command-chain/gpu-2604-wrapper
+      - snap/command-chain/gpu-2404-wrapper
     plugs:
       - network
       - network-bind
       - removable-media
       - home
-      - audio-record
-      - camera
-      - hardware-observe
     environment:
-      LD_LIBRARY_PATH: $SNAP/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/pulseaudio:$SNAP/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/openblas-pthread:$SNAP/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/samba:$LD_LIBRARY_PATH
+      LD_LIBRARY_PATH: $SNAP/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/pulseaudio:$LD_LIBRARY_PATH
       
 parts:
-  avisynth:
-    source: .
-    plugin: cmake
-    cmake-generator: Ninja
-    cmake-parameters:
-      - -DCMAKE_BUILD_TYPE=Release
-      - -DCMAKE_LIBRARY_PATH=$CRAFT_ARCH_TRIPLET_BUILD_FOR
-      - -DCMAKE_INSTALL_PREFIX=/usr
-      - -DINSTALL_LIBDIR=lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR
-      - -DINSTALL_INCLUDEDIR=include/$CRAFT_ARCH_TRIPLET_BUILD_FOR/avisynth
-      - -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON
-      - -DCMAKE_C_FLAGS_RELEASE=-s
-      - -DCMAKE_CXX_FLAGS_RELEASE=-s
-    build-packages:
-      - curl
-      - git
-    override-pull: |
-    
-      craftctl default
-
-      # Get Last Source Tag version
-      src_version=$(git ls-remote --tags --sort='version:refname' https://github.com/AviSynth/AviSynthPlus.git | grep -e 'refs\/tags\/v[0-9]*\.[0-9]*\.[0-9]*$' | tail -n 1 | sed 's/.*refs\/tags\/v//');
-      
-      rm -rf $CRAFT_PART_SRC/{,.[!.],..?}*
-      git clone -b v$src_version --depth=1 --recurse-submodules https://github.com/AviSynth/AviSynthPlus.git .
-    override-prime: |
-    
-      craftctl default
-      
-      # Add license
-      LIB_VERSION=$(ls "$CRAFT_STAGE"/usr/lib/"$CRAFT_ARCH_TRIPLET_BUILD_FOR"/libavisynth.so.[0-9]* | grep -E '\.so\.[0-9]+$' | grep -oE '[0-9]+$')
-      SHARE_DIR="$CRAFT_PRIME/usr/share/doc/libavisynth-plus/libavisynth-$LIB_VERSION"
-      install -D "$CRAFT_PART_SRC/distrib/gpl.txt" "$SHARE_DIR/copyright"
-      install -D "$CRAFT_PART_SRC/distrib/lgpl_for_used_libs.txt" "$SHARE_DIR/lgpl_for_used_libs.txt"
-      install -D "$CRAFT_PART_SRC/distrib/OFL.TXT" "$SHARE_DIR/ofl.txt"
-    prime:
-      - usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/libavisynth.so*
-      - usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/avisynth
-    
-  x265:
-    source: .
-    plugin: nil
-    build-packages:
-      - curl
-      - git
-      - cmake
-      - ninja-build
-      - pkg-config
-      - nasm
-      - libnuma-dev
-    override-pull: |
-    
-      craftctl default
-
-      # Get Last Source Tag version
-      src_version=$(git ls-remote --tags --sort='version:refname' https://github.com/Multicorewareinc/x265.git | grep -e 'refs\/tags\/[0-9]*\.[0-9]*$' -e 'refs\/tags\/[0-9]*\.[0-9]*\.[0-9]*$' | tail -n 1 | sed 's/.*refs\/tags\///');
-      
-      rm -rf $CRAFT_PART_SRC/{,.[!.],..?}*
-      git clone -b $src_version --depth=1 --recurse-submodules https://github.com/Multicorewareinc/x265.git .
-    override-build: |
-    
-      craftctl default
-      
-      # ===========
-      # x265 is a multilib of 8- 10- and 12-bit which needs to be concatenate
-      
-      # ===========
-      # Prepare Source
-      SRC="$CRAFT_PART_SRC/source" # code is in sub-dir source
-      
-      # ===========
-      # Prepare output
-      # - Define lib & include dirs
-      LIBDIR="lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR"
-      INCLUDEDIR="include" # hard-coded in 'x265.pc.in'
-
-      # - Make build dirs
-      mkdir -p "$CRAFT_PART_BUILD/8bit"
-      mkdir -p "$CRAFT_PART_BUILD/10bit"
-      mkdir -p "$CRAFT_PART_BUILD/12bit"
-      
-      # ===========
-      # 12-bit compilation
-      
-      case "$CRAFT_ARCH_BUILD_FOR" in
-        ppc64el) EXTRA_CONF="-DENABLE_ALTIVEC=OFF" ;; # Fails to build if not specified (matches ubuntu official build)
-        *) EXTRA_CONF="" ;;
-      esac
-
-      cmake -S "$SRC" -B "$CRAFT_PART_BUILD/12bit" -G Ninja \
-        -DCMAKE_BUILD_TYPE=Release \
-        -DCMAKE_INSTALL_PREFIX=/usr \
-        -DLIB_INSTALL_DIR="$LIBDIR" \
-        -DHIGH_BIT_DEPTH=ON \
-        -DEXPORT_C_API=OFF \
-        -DENABLE_SHARED=OFF \
-        -DENABLE_CLI=OFF \
-        -DMAIN12=ON ${EXTRA_CONF}
-
-      cmake --build "$CRAFT_PART_BUILD/12bit" --parallel "$CRAFT_PARALLEL_BUILD_COUNT"
-      
-      # ===========
-      # 10-bit compilation
-      
-      case "$CRAFT_ARCH_BUILD_FOR" in
-        ppc64el) EXTRA_CONF="-DENABLE_ALTIVEC=OFF" ;; # Fails to build if not specified (matches ubuntu official build)
-        *) EXTRA_CONF="" ;;
-      esac
-
-      cmake -S "$SRC" -B "$CRAFT_PART_BUILD/10bit" -G Ninja \
-        -DCMAKE_BUILD_TYPE=Release \
-        -DCMAKE_INSTALL_PREFIX=/usr \
-        -DLIB_INSTALL_DIR="$LIBDIR" \
-        -DHIGH_BIT_DEPTH=ON \
-        -DEXPORT_C_API=OFF \
-        -DENABLE_SHARED=OFF \
-        -DENABLE_CLI=OFF ${EXTRA_CONF}
-
-      cmake --build "$CRAFT_PART_BUILD/10bit" --parallel "$CRAFT_PARALLEL_BUILD_COUNT"
-      
-      # ===========
-      # 8-bit compilation
-      
-      # - Recover 10 & 12 bits libs
-      ln -sf ../10bit/libx265.a "$CRAFT_PART_BUILD/8bit/libx265_main10.a"
-      ln -sf ../12bit/libx265.a "$CRAFT_PART_BUILD/8bit/libx265_main12.a"
-      
-      # - Compile
-      cmake -S "$SRC" -B "$CRAFT_PART_BUILD/8bit" -G Ninja \
-        -DCMAKE_BUILD_TYPE=Release \
-        -DCMAKE_INSTALL_PREFIX=/usr \
-        -DLIB_INSTALL_DIR="$LIBDIR" \
-        -DEXTRA_LIB="x265_main10.a;x265_main12.a" \
-        -DEXTRA_LINK_FLAGS=-L. \
-        -DLINKED_10BIT=ON \
-        -DLINKED_12BIT=ON \
-        -DENABLE_SHARED=ON \
-        -DENABLE_CLI=ON
-
-      cmake --build "$CRAFT_PART_BUILD/8bit" --parallel "$CRAFT_PARALLEL_BUILD_COUNT"
-
-      # ===========
-      # Combine static libraries (GNU ar)
-      
-      cd "$CRAFT_PART_BUILD/8bit"
-
-      mv libx265.a libx265_main.a
-
-      ar -M <<EOF
-      CREATE libx265.a
-      ADDLIB libx265_main.a
-      ADDLIB libx265_main10.a
-      ADDLIB libx265_main12.a
-      SAVE
-      END
-      EOF
-      
-      # ===========
-      # Install final multilib build
-
-      DESTDIR="$CRAFT_PART_INSTALL" cmake --install "$CRAFT_PART_BUILD/8bit"
-    override-prime: |
-    
-      craftctl default
-      
-      # Add license
-      LIB_VERSION=$(ls "$CRAFT_STAGE"/usr/lib/"$CRAFT_ARCH_TRIPLET_BUILD_FOR"/libx265.so.[0-9]* | grep -E '\.so\.[0-9]+$' | grep -oE '[0-9]+$')
-      SHARE_DIR="$CRAFT_PRIME/usr/share/doc/libx265-$LIB_VERSION"
-      install -D "$CRAFT_PART_SRC/COPYING" "$SHARE_DIR/copyright"
-    prime:
-      - usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/libx265.so*
-  
-  dav1d:
-    source: .
-    plugin: meson
-    meson-parameters:
-      - --buildtype=release
-      - --prefix=/usr
-      - --strip
-      - -Denable_tools=false
-      - -Denable_tests=false
-      - -Dpython.bytecompile=-1
-    build-packages:
-      - curl
-      - git
-      #- libxxhash-dev
-      - meson
-      - ninja-build
-      - to amd64:
-        - nasm
-    override-pull: |
-    
-      craftctl default
-
-      # Get Last Source Tag version
-      src_version=$(git ls-remote --tags --sort='version:refname' https://code.videolan.org/videolan/dav1d.git | grep -e 'refs\/tags\/[0-9]*\.[0-9]*\.[0-9]*$' | tail -n 1 | sed 's/.*refs\/tags\///');
-      
-      rm -rf $CRAFT_PART_SRC/{,.[!.],..?}*
-      git clone -b $src_version --depth=1 --recurse-submodules https://code.videolan.org/videolan/dav1d.git .
-      
-      file_version="include/dav1d/version.h"
-      DAV1D_VERSION=$(grep DAV1D_API_VERSION_MAJOR $file_version)
-      echo $DAV1D_VERSION
-    override-prime: |
-    
-      craftctl default
-      
-      # Add license
-      LIB_VERSION=$(ls "$CRAFT_STAGE"/usr/lib/"$CRAFT_ARCH_TRIPLET_BUILD_FOR"/libdav1d.so.[0-9]* | grep -E '\.so\.[0-9]+$' | grep -oE '[0-9]+$')
-      SHARE_DIR="$CRAFT_PRIME/usr/share/doc/libdav1d-$LIB_VERSION"
-      install -D "$CRAFT_PART_SRC/COPYING" "$SHARE_DIR/copyright"
-    prime:
-      - usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/libdav1d.so*
-  
   ffmpeg:
-    after:
-      - avisynth
-      - x265
-      - dav1d
     source: .
     plugin: autotools
     override-build: |
     
-      craftctl default
-      
-      #============
-      # Configure
-      #------------
-      # [Hardware Acceleration]
-      # - amf: TODO
-      # - audiotoolbox: NO
-      # - cuda-nvcc: NO: none-free (pkg: cuda-toolkit [amd64, arm64])
-      # - cuda-llvm: cuda-toolkit [amd64, arm64] (since license is okay and CUDA NVCC license is not) ; TODO: Check 'cuda-toolkit' is okay or need to llvm-compile cuda
-      # - cuvid: pkg: cuda-toolkit [amd64, arm64] ; TODO: Check 'cuda-toolkit' is okay or need to llvm-compile cuda
-      # - d3d11va: NO
-      # - d3d12va: NO
-      # - dxva2: NO
-      # - ffnvcodec: pkg: libffmpeg-nvenc-dev [all except riscv64 and s390x (not detected and not automatically excluded)]
-      # - libdrm: pkg: libdrm-dev [all]
-      # - libmfx: NO: prefer libvpl
-      # - libvpl: pkg: libvpl-dev [amd64]
-      # - mmal: NO
-      # - nvdec: pkg: libffmpeg-nvenc-dev [cf. ffnvcodec]
-      # - nvenc: pkg: libffmpeg-nvenc-dev [cf. ffnvcodec]
-      # - rkmpp: NO
-      # - v4l2-m2m: pkg: libv4l-dev ; runtime: libv4l-0t64, libv4l2rds0t64 [all]
-      # - vaapi: pkg: libva-dev [all]
-      # - vdpau: pkg: libvdpau-dev ; runtime: libvdpau1 [all]
-      # - videotoolbox: NO
-      # - vulkan: pkg: libvulkan-dev [all]
-
-      COMMON_HWA="--enable-libdrm --enable-v4l2-m2m --enable-vaapi --enable-vdpau --enable-vulkan"
-      
       case "$CRAFT_ARCH_BUILD_FOR" in
-        amd64) EXTRA_HWA="--enable-cuda-llvm --enable-cuvid --enable-ffnvcodec --enable-libvpl --enable-nvdec --enable-nvenc" ;;
-        arm64) EXTRA_HWA="--enable-cuda-llvm --enable-cuvid --enable-ffnvcodec --enable-nvdec --enable-nvenc" ;;
-        armhf) EXTRA_HWA="--enable-ffnvcodec --enable-nvdec --enable-nvenc" ;;
-        ppc64el) EXTRA_HWA="--enable-ffnvcodec --enable-nvdec --enable-nvenc" ;;
-        s390x) EXTRA_HWA="" ;;
-        riscv64) EXTRA_HWA="" ;;
-        *) EXTRA_HWA="" ;;
+        amd64) EXTRA="--enable-libvpl" ;;
+        *) EXTRA="" ;;
       esac
       
-      #------------
-      # [Features]
-      #
-      # Non-GNU/Linux Features
-      # - appkit: macOS
-      # - avfoundation: macOS
-      # - coreimage: macOS
-      # - metal: macOS
-      # - mediafoundation: Windows
-      
-      # Not implemented (on request if GPL v2 or v3)
-      # - jni
-      # - libaribcaption
-      # - libdavs2
-      # - libilbc
-      # - libklvanc
-      # - liblcevc-dec # SDK LCEVC
-      # - liblensfun
-      # - libmodplug
-      # - libmpeghdec # MPEG-H decoder SDK
-      # - liboapv # OpenAPV
-      # - libopenvino
-      # - libquirc
-      # - libsvtjpegxs
-      # - libtensorflow # TensorFlow C API
-      # - libtorch
-      # - libuavs3d
-      # - libvmaf
-      # - libvvenc
-      # - libxeve
-      # - libxeveb
-      # - libxevd
-      # - libxevdb
-      # - libxavs
-      # - libxavs2
-      # - decklink # SDK Blackmagic DeckLink externe
-      # - ohcodec
-      # - vapoursynth
-      
-      # To fix
-      # - libopencv # Compile only for amd64 and ppc64el while configure conditions seems okay for other achitectures
-      
-      # Arch limited
-      # - whisper # No libs available on armhf
-      
-      case "$CRAFT_ARCH_BUILD_FOR" in
-        amd64) EXTRA_FEAT="--enable-libopencv --enable-whisper" ;;
-        arm64) EXTRA_FEAT="--enable-whisper" ;;
-        armhf) EXTRA_FEAT="" ;;
-        ppc64el) EXTRA_FEAT="--enable-libopencv --enable-whisper" ;;
-        s390x) EXTRA_FEAT="--enable-whisper" ;;
-        riscv64) EXTRA_FEAT="--enable-whisper" ;;
-        *) EXTRA_FEAT="" ;;
-      esac
-      
-      #------------
-      #
       ./configure \
       --prefix=/usr \
       --enable-gpl \
-      --enable-version3 \
+      --disable-stripping \
       --disable-pocketsphinx \
       --disable-libcaca \
       --disable-libmfx \
-      --enable-alsa \
-      --enable-avisynth \
-      --enable-bzlib \
-      --enable-cairo \
-      --enable-chromaprint \
-      --enable-frei0r \
-      --enable-iconv \
-      --enable-ladspa \
+      --disable-omx \
+      --enable-gnutls \
       --enable-libaom \
-      --enable-libaribb24 \
       --enable-libass \
-      --enable-libbluray \
       --enable-libbs2b \
       --enable-libcdio \
       --enable-libcodec2 \
-      --enable-libcurl \
       --enable-libdav1d \
-      --enable-libdc1394 \
-      --enable-libdvdnav \
-      --enable-libdvdread \
       --enable-libflite \
       --enable-libfontconfig \
       --enable-libfreetype \
       --enable-libfribidi \
-      --enable-libharfbuzz \
+      --enable-libglslang \
       --enable-libgme \
       --enable-libgsm \
-      --enable-libiec61883 \
-      --enable-libjack \
-      --enable-libjxl \
-      --enable-libkvazaar \
-      --enable-liblc3 \
+      --enable-libharfbuzz \
       --enable-libmp3lame \
-      --enable-libonnxruntime \
-      --enable-libopencore-amrnb \
-      --enable-libopencore-amrwb \
-      --enable-libopenh264 \
+      --enable-libmysofa \
       --enable-libopenjpeg \
       --enable-libopenmpt \
-      --enable-libopencolorio \
       --enable-libopus \
-      --enable-libplacebo \
-      --enable-libpulse \
-      --enable-libqrencode \
-      --enable-librabbitmq \
-      --enable-librav1e \
-      --enable-librist \
-      --enable-librsvg \
       --enable-librubberband \
-      --enable-librtmp \
-      --enable-sdl2 \
       --enable-libshine \
-      --enable-libsmbclient \
       --enable-libsnappy \
-      --enable-sndio \
       --enable-libsoxr \
       --enable-libspeex \
-      --enable-libsrt \
-      --enable-libssh \
-      --enable-libsvtav1 \
-      --enable-libtesseract \
       --enable-libtheora \
       --enable-libtwolame \
-      --enable-libv4l2 \
       --enable-libvidstab \
-      --enable-libvo-amrwbenc \
       --enable-libvorbis \
       --enable-libvpx \
       --enable-libwebp \
-      --enable-libx264 \
       --enable-libx265 \
-      --enable-libxcb \
-      --enable-libxcb-shm \
-      --enable-libxcb-xfixes \
-      --enable-libxcb-shape \
-      --enable-libxvid \
       --enable-libxml2 \
+      --enable-libxvid \
       --enable-libzimg \
+      --enable-openal \
+      --enable-opencl \
+      --enable-opengl \
+      --disable-sndio \
+      --enable-libdc1394 \
+      --enable-libdrm \
+      --enable-libiec61883 \
+      --enable-chromaprint \
+      --enable-frei0r \
+      --enable-ladspa \
+      --enable-libbluray \
+      --enable-libdvdnav \
+      --enable-libdvdread \
+      --enable-libjack \
+      --enable-libjxl \
+      --enable-libpulse \
+      --enable-librabbitmq \
+      --enable-librist \
+      --enable-libsrt \
+      --enable-libssh \
+      --enable-libsvtav1 \
+      --enable-libx264 \
       --enable-libzmq \
       --enable-libzvbi \
       --enable-lv2 \
-      --enable-lzma \
-      --enable-libmysofa \
-      --enable-openal \
-      --enable-opencl \
-      --enable-openssl \
-      --enable-xlib \
-      --enable-zlib \
-      --extra-cflags="-I/usr/include/onnxruntime" \
-      --enable-shared ${COMMON_HWA} ${EXTRA_HWA} ${EXTRA_FEAT}
+      --enable-sdl2 \
+      --enable-libplacebo \
+      --enable-librav1e \
+      --enable-librsvg \
+      --enable-shared ${EXTRA}
       
       make -j $(nproc)
       make DESTDIR="$CRAFT_PART_INSTALL" install
     override-pull: |
-      
+    
       craftctl default
-
-      # Get Last Source Tag version and Check Snap (with same Source) version
-      src_version=$(git ls-remote --tags --sort='version:refname' https://github.com/FFmpeg/FFmpeg.git | grep -e 'n[0-9]*\.[0-9]*\.[0-9]*$' -e 'n[0-9]*\.[0-9]*$' | tail -n 1 | sed 's/.*\/n//');
+      
+      # Get Last 8.0.x Source Tag version and Check Snap (with same Source) version
+      # - 8.0.x is the last FFmpeg version that support libplacebo from core24
+      src_version=$(git ls-remote --tags --sort='version:refname' https://github.com/FFmpeg/FFmpeg.git | grep -e 'n8\.0\.[0-9]*$' -e 'n8\.0$' | tail -n 1 | sed 's/.*\/n//');
       echo "Source last tag: ${src_version}"
-      snap_last_version=$(curl -sL -H "Snap-Device-Series: 16" "https://api.snapcraft.io/v2/snaps/info/ffmpeg-tak?architecture=${CRAFT_ARCH_BUILD_FOR}&fields=version" | sed -nre "s/^.*\"stable\"\,\"track\"\:\"latest\"\}\,\"version\"\:\"([^\"]*)\".*/\1/p");
+      snap_last_version=$(curl -sL -H "Snap-Device-Series: 16" "https://api.snapcraft.io/v2/snaps/info/ffmpeg-tak?architecture=${CRAFT_ARCH_BUILD_FOR}&fields=version" | sed -nre "s/^.*\"candidate\"\,\"track\"\:\"latest\"\}\,\"version\"\:\"([^\"]*)\".*/\1/p" | sed -nre "s/^([^\~]*).*$/\1/p");
       echo "Snap last version: ${snap_last_version}"
       snap_build_with_same_version=$(echo $snap_last_version | sed -nre "s/^($src_version.*).*/\1/p");
       # Same version ?
@@ -565,8 +205,14 @@ parts:
 
         new_snap_version="${src_version}-v${new_snap_build}";
       fi
+      
+      # Suffix
+      case "$CRAFT_ARCH_BUILD_FOR" in
+        riscv64) suffix="core24-no-RVA23" ;;
+        *) suffix="core24" ;;
+      esac
 
-      craftctl set version=$new_snap_version
+      craftctl set version="$new_snap_version~${suffix}";
 
       # Pull
       rm -rf $CRAFT_PART_SRC/{,.[!.],..?}*
@@ -575,128 +221,93 @@ parts:
       - curl
       - git
       - nasm
-      - pkg-config
-      - libasound2-dev
-      # avisynth is a [part]
-      - libbz2-dev
-      - libcairo2-dev
-      - libchromaprint-dev
       - frei0r-plugins-dev
-      # iconv is part of libc
-      #- default-jdk-headless # jni
+      - pkg-config
+      - libgnutls28-dev
       - ladspa-sdk
       - libaom-dev
       - libaribb24-dev
       - libass-dev
       - libbluray-dev
       - libbs2b-dev
+      - libbz2-dev
       - libcdio-paranoia-dev
+      - libchromaprint-dev
       - libcodec2-dev
-      - libcurl4-openssl-dev
-      #- libdav1d-dev # [part]
-      - libdc1394-dev
+      - libdav1d-dev
       - libdvdnav-dev
       - libdvdread-dev
-      - flite1-dev
+      - libdc1394-dev
+      - libdrm-dev
+      - libffmpeg-nvenc-dev
       - libfontconfig-dev
       - libfreetype-dev
       - libfribidi-dev
-      - libharfbuzz-dev
+      - libgl-dev
       - libgme-dev
+      - libgnutls28-dev
       - libgsm1-dev
+      - libharfbuzz-dev
       - libiec61883-dev
-      - libavc1394-dev # required for iec61883
+      - libavc1394-dev
       - libjack-jackd2-dev
       - libjxl-dev
-      - libkvazaar-dev
-      - liblc3-dev
+      - liblilv-dev
+      - liblzma-dev
       - libmp3lame-dev
-      - libonnxruntime-dev
+      - libmysofa-dev
+      - libopenal-dev
       - libopencore-amrnb-dev
       - libopencore-amrwb-dev
-      - libopenh264-dev
       - libopenjp2-7-dev
       - libopenmpt-dev
-      - libopencolorio-dev
       - libopus-dev
       - libplacebo-dev
       - libpulse-dev
-      - libqrencode-dev
       - librabbitmq-dev
       - librav1e-dev
       - librist-dev
-      - librsvg2-dev
       - librubberband-dev
-      - librtmp-dev
+      - librsvg2-dev
+      - libsctp-dev
       - libsdl2-dev
       - libshine-dev
       - libsmbclient-dev
       - libsnappy-dev
-      - libsndio-dev
       - libsoxr-dev
       - libspeex-dev
-      - libsrt-openssl-dev
+      - libsrt-gnutls-dev
       - libssh-dev
       - libsvtav1enc-dev
       - libtesseract-dev
       - libtheora-dev
       - libtwolame-dev
-      - libv4l-dev # v4l2
+      - libva-dev
+      - libvdpau-dev
       - libvidstab-dev
-      # libvmaf
       - libvo-amrwbenc-dev
       - libvorbis-dev
       - libvpx-dev
+      - libvulkan-dev
       - libwebp-dev
       - libx264-dev
-      #- libx265-dev # [part]
+      - libx265-dev
+      - libxcb-shape0-dev
       - libxcb-shm0-dev
       - libxcb-xfixes0-dev
-      - libxcb-shape0-dev
-      - libxvidcore-dev
       - libxml2-dev
+      - libxv-dev
+      - libxvidcore-dev
       - libzimg-dev
       - libzmq3-dev
       - libzvbi-dev
-      - liblilv-dev # lv2
-      - liblzma-dev
-      - libmysofa-dev
-      - libopenal-dev
       - ocl-icd-opencl-dev
-      - libssl-dev # openssl
-      - libdrm-dev
-      - libx11-dev # xlib
+      - texinfo
       - zlib1g-dev
-      #####
-      #- libsctp-dev
-      #- libxv-dev
-      #- texinfo
-      #- libastcenc-dev
-      # Hardware Acceleration
-      - libv4l-dev # v4l2-m2m
-      - libva-dev
-      - libvdpau-dev
-      - libvulkan-dev
+      - flite1-dev
+      - glslang-dev
       - on amd64:
-        - clang
-        - llvm
-        - cuda-toolkit
         - libvpl-dev
-        - libopencv-dev
-        - libffmpeg-nvenc-dev
-      - on arm64:
-        - clang
-        - llvm
-        - cuda-toolkit
-        - libffmpeg-nvenc-dev
-      - on ppc64el:
-        - libopencv-dev
-        - libffmpeg-nvenc-dev
-      - on armhf:
-        - libffmpeg-nvenc-dev
-      - else:
-        - libwhisper-dev # only not for armhf
-        
     prime:
       - usr/bin/ffmpeg
       - usr/bin/ffplay
@@ -708,123 +319,131 @@ parts:
       - usr/lib/libavutil.so*
       - usr/lib/libswresample.so*
       - usr/lib/libswscale.so*
-      
+
   deps:
     plugin: nil
     source: .
     stage-packages:
-      - libasound2t64
-      # avisynth is a [part]
-      - libbz2-1.0
-      - libcairo2
-      - libchromaprint1
-      - frei0r-plugins
-      # ladspa plugins - users can add more in $SNAP_DATA dedicated folder (cf. environment)
-      - libladspa-ocaml
-      - bs2b-ladspa
-      - csladspa
-      - dpf-plugins-ladspa
-      - lsp-plugins-ladspa
-      - rubberband-ladspa
-      # /eof ladspa plugins
+      - curl
+      - libflac12t64
+      - ocl-icd-libopencl1
+      - libsvtav1enc1d1
       - libaom3
-      - libaribb24-0t64
+      - libasound2t64
       - libass9
-      - libbluray3
+      - libasyncns0
+      - libavc1394-0
+      - libbluray2
       - libbs2b0
+      - libcairo-gobject2
+      - libcairo2
       - libcdio19t64
       - libcdio-cdda2t64
       - libcdio-paranoia2t64
+      - libchromaprint1
+      - libcjson1
       - libcodec2-1.2
-      - libcurl4t64
-      #- libdav1d-dev # [part]
+      - libdatrie1
+      - libdav1d7
       - libdc1394-25
       - libdvdnav4
-      - libdvdread8
+      - libdvdread8t64
+      - libfftw3-double3
       - libflite1
       - libfontconfig1
-      - libfreetype6
       - libfribidi0
-      - libharfbuzz0b
+      - libgdk-pixbuf-2.0-0
+      - glycin-loaders
       - libgme0
+      - libgomp1
+      - libgraphite2-3
       - libgsm1
+      - libharfbuzz0b
+      - libhwy1t64
       - libiec61883-0
-      - libavc1394-0
       - libjack-jackd2-0
-      - libjxl0.11
-      - libkvazaar7
-      - liblc3-1
-      - libmp3lame0      
-      - libonnxruntime1.23
-      - libopencore-amrnb0
-      - libopencore-amrwb0
-      - libopenh264-8
+      - libjxl0.7
+      - liblcms2-2
+      - liblilv-0-0
+      - libmbedcrypto7t64
+      - libmp3lame0
+      - libmpg123-0t64
+      - libmysofa1
+      - libnorm1t64
+      - libnuma1
+      - libogg0
+      - libopenal1
       - libopenjp2-7
-      - libopenmpt0
-      - libopencolorio2.5
+      - libopenmpt0t64
       - libopus0
-      - libplacebo360
+      - libpango-1.0-0
+      - libpangocairo-1.0-0
+      - libpangoft2-1.0-0
+      - libpgm-5.3-0t64
+      - libpixman-1-0
+      - libplacebo338
       - libpulse0
-      - libqrencode4
       - librabbitmq4
-      - librav1e0.8
+      - librav1e0
+      - libraw1394-11
       - librist4
+      - libavc1394-0
       - librsvg2-2
-      - librubberband3
-      - librtmp1
-      - libsdl2-2.0-0
+      - librubberband2
+      - libsamplerate0
+      - libserd-0-0
+      - libsharpyuv0
       - libshine3
-      - libsmbclient0
       - libsnappy1v5
-      - libsndio7.0
+      - libsndfile1
+      - libsodium23
+      - libsord-0-0
       - libsoxr0
       - libspeex1
-      - libsrt1.5-openssl
+      - libsratom-0-0
+      - libsrt1.5-gnutls
       - libssh-4
-      - libsvtav1enc2
-      - libtesseract5
-      - libtheoraenc2
-      - libtheoradec2
+      - libthai0
+      - libtheora0
       - libtwolame0
-      - libv4l-0t64 # v4l2
+      - libudfread0
+      - libunibreak5
+      - libusb-1.0-0
+      - libva-drm2
+      - libva-x11-2
+      - libva2
+      - libvdpau1
       - libvidstab1.1
-      #- libvmaf3 # feature not included
-      - libvo-amrwbenc0
       - libvorbis0a
       - libvorbisenc2
       - libvorbisfile3
-      - libvpx12
+      - libvpx9
+      - libvulkan1
       - libwebp7
-      - libx264-165
-      #- libx265-dev # [part]
+      - libwebpmux3
+      - libx264-164
+      - libx265-199
+      - libxcb-dri3-0
+      - libxcb-render0
+      - libxcb-shape0
       - libxcb-shm0
       - libxcb-xfixes0
-      - libxcb-shape0
+      - libxcb1
+      - libxml2
       - libxvidcore4
-      #- libxml2-16 (included in [gpu])
       - libzimg2
+      - libzix-0-0
       - libzmq5
       - libzvbi0t64
-      - liblilv-0-0
-      - liblzma5
-      - libmysofa1
-      - libopenal1
-      - ocl-icd-libopencl1
-      #- libssl-dev # openssl (included in [core] ?)
-      #- libdrm-2 (included in [gpu])
-      #- libx11-6 # (included in [gpu])
-      - zlib1g
-      #
-      - libnuma1
+      - libsdl2-2.0-0
+      - libx11-xcb1
+      - libx11-6
+      - libxau6
+      - libxdmcp6
+      - libxext6
+      - libxfixes3
+      - libxrender1
       - libxv1
       - on amd64:
         - libvpl2
-        - libopencv-core410
-        - libopencv-imgproc410
-      - on ppc64el:
-        - libopencv-core410
-        - libopencv-imgproc410
-      - on armhf: []
-      - else:
-        - libwhisper1
-        
+      

@@ -2,7 +2,7 @@
 
 [![ffmpeg-tak](https://snapcraft.io/ffmpeg-tak/badge.svg)](https://snapcraft.io/ffmpeg-tak)
 ![snap arch](https://badgen.net/snapcraft/architecture/ffmpeg-tak)
-![snap size](https://badgen.net/snapcraft/size/ffmpeg-tak/amd64/stable)
+![snap size](https://badgen.net/snapcraft/size/ffmpeg-tak/riscv64/candidate)
 
 ## Snap Description
 Canonical Snap for FFmpeg\
@@ -23,6 +23,7 @@ See https://ffmpeg.org/documentation.html for more details.
 FFMPEG Release\
 ffmpeg, ffplay and ffprobe can be called directly\
 Libraries (and other files) available on 'ffmpeg' slot.
+'mesa-2404' snap is required as dependency.
 
 Post install commands required for apps to access media folders different than 'home' :
 ```
@@ -35,6 +36,11 @@ This is due to current behavior and restrictions of snaps by Canonical.
 
 ## FAQ
 See common doc about [FAQ](https://github.com/TehAppKiller/Snapcraft-common-doc/tree/main#FAQ).
+
+### RISCV without RVA23 support
+RISCV Candidate channel is reserved for RISCV w/o RVA23 support until a dedicated channel-branch is made.\
+Based on Core24.\
+'mesa-2404' snap is required as dependency.
 
 ## Building
 See common doc about [building a snap](https://github.com/TehAppKiller/Snapcraft-common-doc/tree/main#Building).
