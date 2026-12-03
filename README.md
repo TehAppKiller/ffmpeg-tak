@@ -1,6 +1,6 @@
 # ffmpeg-tak
 
-[![ffmpeg-tak](https://snapcraft.io/ffmpeg-tak/badge.svg)](https://snapcraft.io/ffmpeg-tak)
+[![ffmpeg-tak](https://snapcraft.io/ffmpeg-tak/badge.svg)](https://snapcraft.io/ffmpeg-tak/riscv64/candidate)
 ![snap arch](https://badgen.net/snapcraft/architecture/ffmpeg-tak)
 ![snap size](https://badgen.net/snapcraft/size/ffmpeg-tak/riscv64/candidate)
 
