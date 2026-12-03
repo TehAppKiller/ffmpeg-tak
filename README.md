@@ -1,8 +1,9 @@
 # ffmpeg-tak
 
-[![ffmpeg-tak](https://snapcraft.io/ffmpeg-tak/badge.svg)](https://snapcraft.io/ffmpeg-tak/riscv64/candidate)
-![snap arch](https://badgen.net/snapcraft/architecture/ffmpeg-tak)
+[Published Core 24 info]\
+[![ffmpeg-tak](https://badgen.net/snapcraft/v/ffmpeg-tak/riscv64/candidate)](https://snapcraft.io/ffmpeg-tak)
 ![snap size](https://badgen.net/snapcraft/size/ffmpeg-tak/riscv64/candidate)
+<!--![snap arch](https://badgen.net/snapcraft/architecture/ffmpeg-tak) ; not limited to channel candidate-->
 
 ## Snap Description
 Canonical Snap for FFmpeg\
