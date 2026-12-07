@@ -381,7 +381,7 @@ parts:
       # - d3d11va: NO - Direct3D is Windows only
       # - d3d12va: NO - Direct3D is Windows only
       # - dxva2: NO - DirectX is Windows only
-      # - ffnvcodec: pkg: libffmpeg-nvenc-dev [all except riscv64 and s390x (not detected and not automatically excluded)]
+      # - ffnvcodec: pkg: libffmpeg-nvenc-dev [all except riscv64, armhf and s390x (not detected and not automatically excluded)]
       # - libdrm: pkg: libdrm-dev [all]
       # - libmfx: NO: prefer libvpl
       # - libvpl: pkg: libvpl-dev [amd64]
@@ -400,7 +400,7 @@ parts:
       case "$CRAFT_ARCH_BUILD_FOR" in
         amd64) EXTRA_HWA="--enable-cuda-llvm --enable-cuvid --enable-ffnvcodec --enable-libvpl --enable-nvdec --enable-nvenc" ;;
         arm64) EXTRA_HWA="--enable-cuda-llvm --enable-cuvid --enable-ffnvcodec --enable-nvdec --enable-nvenc" ;;
-        armhf) EXTRA_HWA="--enable-ffnvcodec --enable-nvdec --enable-nvenc" ;;
+        armhf) EXTRA_HWA="" ;;
         ppc64el) EXTRA_HWA="--enable-ffnvcodec --enable-nvdec --enable-nvenc" ;;
         s390x) EXTRA_HWA="" ;;
         riscv64) EXTRA_HWA="" ;;
@@ -713,8 +713,7 @@ parts:
       - to ppc64el:
         - libopencv-dev
         - libffmpeg-nvenc-dev
-      - to armhf:
-        - libffmpeg-nvenc-dev
+      - to armhf: []
       - else:
         - libwhisper-dev # only not for armhf
         
