@@ -83,7 +83,7 @@ apps:
       - camera
       - hardware-observe
       - opengl
-      - cuda-driver-libs
+      #- cuda-driver-libs # experimental - require privilege
       
   ffplay:
     command: usr/bin/ffplay
@@ -107,7 +107,7 @@ apps:
       - x11
       - desktop
       - desktop-legacy
-      - cuda-driver-libs
+      #- cuda-driver-libs # experimental - require privilege
        
   ffprobe:
     command: usr/bin/ffprobe
@@ -123,7 +123,7 @@ apps:
       - audio-record
       - camera
       - hardware-observe
-      - cuda-driver-libs
+      #- cuda-driver-libs # experimental - require privilege
       
 parts:
   avisynth:
