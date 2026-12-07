@@ -17,6 +17,17 @@ description: |
   **Post install commands required for apps to access media folders different than 'home' :**
 
   sudo snap connect ffmpeg-tak:removable-media
+
+  **Some plugs are not connected automatically and need to be added case-by-case if needed :**
+  
+  sudo snap connect ffmpeg-tak:alsa
+  sudo snap connect ffmpeg-tak:audio-record
+  sudo snap connect ffmpeg-tak:camera
+  sudo snap connect ffmpeg-tak:hardware-observe
+  sudo snap connect ffmpeg-tak:pulseaudio
+  sudo snap connect ffmpeg-tak:cuda-driver-libs # experimental
+  
+  * Check snapcraft documentation about [interfaces](https://snapcraft.io/docs/reference/interfaces).
   
   **!!! Files can only be read from a directory owned by the user launching the app !!!**
   
@@ -59,6 +70,7 @@ apps:
     extensions: [gpu]
     command-chain:
       - snap/command-chain/gpu-2604-wrapper
+      - bin/ffmpeg-init
     plugs:
       - network
       - network-bind
@@ -70,15 +82,15 @@ apps:
       - pulseaudio
       - camera
       - hardware-observe
-    environment:
-      LD_LIBRARY_PATH: $SNAP/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/pulseaudio:$SNAP/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/openblas-pthread:$SNAP/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/samba:$LD_LIBRARY_PATH
-      LADSPA_PATH: $SNAP_DATA/ladspa-plugins:$SNAP/usr/lib/ladspa:$SNAP/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/ladspa:$LADSPA_PATH # users can add their plugins TODO: create ladspa-plugins folder
+      - opengl
+      - cuda-driver-libs
       
   ffplay:
     command: usr/bin/ffplay
     extensions: [gpu]
     command-chain:
       - snap/command-chain/gpu-2604-wrapper
+      - bin/ffmpeg-init
     plugs:
       - network
       - network-bind
@@ -95,15 +107,14 @@ apps:
       - x11
       - desktop
       - desktop-legacy
-    environment:
-      LD_LIBRARY_PATH: $SNAP/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/pulseaudio:$SNAP/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/openblas-pthread:$SNAP/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/samba:$SNAP/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/sdl2-classic:$LD_LIBRARY_PATH
-      LADSPA_PATH: $SNAP_DATA/ladspa-plugins:$SNAP/usr/lib/ladspa:$SNAP/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/ladspa:$LADSPA_PATH # users can add their plugins TODO: create ladspa-plugins folder
+      - cuda-driver-libs
        
   ffprobe:
     command: usr/bin/ffprobe
     extensions: [gpu]
     command-chain:
       - snap/command-chain/gpu-2604-wrapper
+      - bin/ffmpeg-init
     plugs:
       - network
       - network-bind
@@ -112,8 +123,7 @@ apps:
       - audio-record
       - camera
       - hardware-observe
-    environment:
-      LD_LIBRARY_PATH: $SNAP/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/pulseaudio:$SNAP/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/openblas-pthread:$SNAP/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/samba:$LD_LIBRARY_PATH
+      - cuda-driver-libs
       
 parts:
   avisynth:
@@ -164,8 +174,9 @@ parts:
       - cmake
       - ninja-build
       - pkg-config
-      - nasm
       - libnuma-dev
+      - to amd64:
+        - nasm
     override-pull: |
     
       craftctl default
@@ -301,7 +312,6 @@ parts:
     build-packages:
       - curl
       - git
-      #- libxxhash-dev
       - meson
       - ninja-build
       - to amd64:
@@ -315,10 +325,6 @@ parts:
       
       rm -rf $CRAFT_PART_SRC/{,.[!.],..?}*
       git clone -b $src_version --depth=1 --recurse-submodules https://code.videolan.org/videolan/dav1d.git .
-      
-      file_version="include/dav1d/version.h"
-      DAV1D_VERSION=$(grep DAV1D_API_VERSION_MAJOR $file_version)
-      echo $DAV1D_VERSION
     override-prime: |
     
       craftctl default
@@ -329,12 +335,34 @@ parts:
       install -D "$CRAFT_PART_SRC/COPYING" "$SHARE_DIR/copyright"
     prime:
       - usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/libdav1d.so*
+      
+  amf: #AMD Hw Acceleration - include files needed ; built with FFmpeg
+    plugin: nil
+    source: .
+    build-packages:
+      - curl
+      - git
+    override-pull: |
+    
+      craftctl default
+
+      # Get Last Source Tag version
+      src_version=$(git ls-remote --tags --sort='version:refname' https://github.com/GPUOpen-LibrariesAndSDKs/AMF.git | grep -e 'refs\/tags\/v[0-9]*\.[0-9]*\.[0-9]*$' -e 'refs\/tags\/v[0-9]*\.[0-9]*\.[0-9]*\.[0-9]*$' | tail -n 1 | sed 's/.*refs\/tags\/v//');
+      
+      rm -rf $CRAFT_PART_SRC/{,.[!.],..?}*
+      git clone -b v$src_version --depth=1 --recurse-submodules https://github.com/GPUOpen-LibrariesAndSDKs/AMF.git .
+    override-build: |
+    
+      rm -rf "$CRAFT_PART_INSTALL/include/AMF"
+      mkdir -p "$CRAFT_PART_INSTALL/include/AMF"
+      cp -a amf/public/include/. "$CRAFT_PART_INSTALL/include/AMF/"
   
   ffmpeg:
     after:
       - avisynth
       - x265
       - dav1d
+      - amf
     source: .
     plugin: autotools
     override-build: |
@@ -345,29 +373,29 @@ parts:
       # Configure
       #------------
       # [Hardware Acceleration]
-      # - amf: TODO
+      # - amf: no package needed (build with ffmpeg) [all]
       # - audiotoolbox: NO
       # - cuda-nvcc: NO: none-free (pkg: cuda-toolkit [amd64, arm64])
-      # - cuda-llvm: cuda-toolkit [amd64, arm64] (since license is okay and CUDA NVCC license is not) ; TODO: Check 'cuda-toolkit' is okay or need to llvm-compile cuda
-      # - cuvid: pkg: cuda-toolkit [amd64, arm64] ; TODO: Check 'cuda-toolkit' is okay or need to llvm-compile cuda
-      # - d3d11va: NO
-      # - d3d12va: NO
-      # - dxva2: NO
+      # - cuda-llvm: llvm+clang [amd64, arm64] (since license is okay and CUDA NVCC license is not + 'cuda-toolkit' pkg is proprietary)
+      # - cuvid: pkg: llvm+clang [amd64, arm64] (since 'cuda-toolkit' pkg is proprietary)
+      # - d3d11va: NO - Direct3D is Windows only
+      # - d3d12va: NO - Direct3D is Windows only
+      # - dxva2: NO - DirectX is Windows only
       # - ffnvcodec: pkg: libffmpeg-nvenc-dev [all except riscv64 and s390x (not detected and not automatically excluded)]
       # - libdrm: pkg: libdrm-dev [all]
       # - libmfx: NO: prefer libvpl
       # - libvpl: pkg: libvpl-dev [amd64]
-      # - mmal: NO
+      # - mmal: NO - Raspberry only (arm64)
       # - nvdec: pkg: libffmpeg-nvenc-dev [cf. ffnvcodec]
       # - nvenc: pkg: libffmpeg-nvenc-dev [cf. ffnvcodec]
-      # - rkmpp: NO
+      # - rkmpp: NO - Rockchip only (arm64)
       # - v4l2-m2m: pkg: libv4l-dev ; runtime: libv4l-0t64, libv4l2rds0t64 [all]
       # - vaapi: pkg: libva-dev [all]
       # - vdpau: pkg: libvdpau-dev ; runtime: libvdpau1 [all]
-      # - videotoolbox: NO
+      # - videotoolbox: NO - MacOS only
       # - vulkan: pkg: libvulkan-dev [all]
 
-      COMMON_HWA="--enable-libdrm --enable-v4l2-m2m --enable-vaapi --enable-vdpau --enable-vulkan"
+      COMMON_HWA="--enable-amf --enable-libdrm --enable-v4l2-m2m --enable-vaapi --enable-vdpau --enable-vulkan"
       
       case "$CRAFT_ARCH_BUILD_FOR" in
         amd64) EXTRA_HWA="--enable-cuda-llvm --enable-cuvid --enable-ffnvcodec --enable-libvpl --enable-nvdec --enable-nvenc" ;;
@@ -531,7 +559,7 @@ parts:
       --enable-openssl \
       --enable-xlib \
       --enable-zlib \
-      --extra-cflags="-I/usr/include/onnxruntime" \
+      --extra-cflags="-I/usr/include/onnxruntime -I$CRAFT_STAGE/include/AMF" \
       --enable-shared ${COMMON_HWA} ${EXTRA_HWA} ${EXTRA_FEAT}
       
       make -j $(nproc)
@@ -574,7 +602,6 @@ parts:
     build-packages:
       - curl
       - git
-      - nasm
       - pkg-config
       - libasound2-dev
       # avisynth is a [part]
@@ -667,32 +694,26 @@ parts:
       - libdrm-dev
       - libx11-dev # xlib
       - zlib1g-dev
-      #####
-      #- libsctp-dev
-      #- libxv-dev
-      #- texinfo
-      #- libastcenc-dev
       # Hardware Acceleration
       - libv4l-dev # v4l2-m2m
       - libva-dev
       - libvdpau-dev
       - libvulkan-dev
-      - on amd64:
+      - to amd64:
+        - nasm
         - clang
         - llvm
-        - cuda-toolkit
         - libvpl-dev
         - libopencv-dev
         - libffmpeg-nvenc-dev
-      - on arm64:
+      - to arm64:
         - clang
         - llvm
-        - cuda-toolkit
         - libffmpeg-nvenc-dev
-      - on ppc64el:
+      - to ppc64el:
         - libopencv-dev
         - libffmpeg-nvenc-dev
-      - on armhf:
+      - to armhf:
         - libffmpeg-nvenc-dev
       - else:
         - libwhisper-dev # only not for armhf
@@ -740,7 +761,7 @@ parts:
       #- libdav1d-dev # [part]
       - libdc1394-25
       - libdvdnav4
-      - libdvdread8
+      - libdvdread8t64
       - libflite1
       - libfontconfig1
       - libfreetype6
@@ -760,7 +781,7 @@ parts:
       - libopencore-amrwb0
       - libopenh264-8
       - libopenjp2-7
-      - libopenmpt0
+      - libopenmpt0t64
       - libopencolorio2.5
       - libopus0
       - libplacebo360
@@ -817,14 +838,108 @@ parts:
       #
       - libnuma1
       - libxv1
-      - on amd64:
+      - to amd64:
         - libvpl2
         - libopencv-core410
         - libopencv-imgproc410
-      - on ppc64el:
+      - to ppc64el:
         - libopencv-core410
         - libopencv-imgproc410
-      - on armhf: []
+      - to armhf: []
       - else:
         - libwhisper1
-        
+    prime:
+      # FIX: Files that Should have been removed by snapcraft
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libLLVM.so*
+      - -usr/share/doc/libllvm22
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libz3.so*
+      - -usr/share/doc/libz3-*
+      # Clean stubs
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_civil_time.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_cordz_sample_token.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_crc_cpu_detect.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_die_if_null.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_failure_signal_handler.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_flags_parse.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_generic_printer_internal.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_hashtable_profiler.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_log_entry.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_log_flags.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_log_initialize.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_log_internal_check_op.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_log_internal_conditions.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_periodic_sampler.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_poison.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_random_distributions.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_random_internal_distribution_test_util.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_random_seed_sequences.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_scoped_set_env.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_statusor.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libcjson_utils.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libdcerpc-server.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libfftw3_omp.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libfftw3_threads.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libflite_cmu_grapheme_lang.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libflite_cmu_grapheme_lex.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libflite_cmu_indic_lex.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libflite_cmu_time_awb.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libhwy_contrib.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libhwy_test.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libicuio.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libicutest.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libjacknet.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libjackserver.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libnetapi.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libonnx_proto.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libsamba-policy.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libtbbbind_2_5.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libtbbmalloc_proxy.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_flags_marshalling.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_flags_usage.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_flags_usage_internal.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_log_severity.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_profile_builder.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_random_internal_entropy_pool.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_status.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_vlog_config_internal.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libflite_cmu_indic_lang.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libhwloc.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libicutu.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libtbbmalloc.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libzvbi-chains.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_cord.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_flags_internal.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_flags_reflection.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_log_internal_fnmatch.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_random_internal_randen.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_random_internal_seed_material.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_random_seed_gen_exception.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_cordz_functions.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_cordz_info.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_flags_commandlineflag.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_flags_commandlineflag_internal.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_flags_config.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_flags_private_handle_accessor.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_random_internal_randen_hwaes_impl.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_random_internal_randen_slow.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/ibabsl_cord_internal.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_cordz_handle.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_exponential_biased.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_flags_program_name.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_cord_internal.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_crc_cord_state.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_crc32c.so*
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_crc_internal.so*
+      # /!\ Keep libavisynth.so* (dynamically loaded)
+      
+  scripts:
+    plugin: nil
+    source: snap/scripts
+    override-build: |
+    
+      set -x
+      ARCH_TRIPLETS=( ${CRAFT_ARCH_TRIPLET_BUILD_FOR} )
+      mkdir -p "$CRAFT_PART_INSTALL/bin"
+      sed -e "s|@ARCH_TRIPLETS@|${ARCH_TRIPLETS[*]}|g" "$CRAFT_PART_SRC/bin/ffmpeg-init.in" > "$CRAFT_PART_INSTALL/bin/ffmpeg-init"
+      chmod +rx "$CRAFT_PART_INSTALL/bin/ffmpeg-init"
+      
