@@ -1,7 +1,7 @@
 name: ffmpeg-tak
 title: ffmpeg-tak
 summary: UnOfficial release of FFMPEG
-description: |
+description: | #!text
   **FFmpeg is a complete, cross-platform solution to record, convert and stream audio and video.**
   FFmpeg is the leading multimedia framework, able to decode, encode, transcode, mux, demux, stream, filter and play pretty much anything that humans and machines have created. It supports the most obscure ancient formats up to the cutting edge. No matter if they were designed by some standards committee, the community or a corporation. It is also highly portable: FFmpeg compiles, runs, and passes our testing infrastructure FATE across Linux, Mac OS X, Microsoft Windows, the BSDs, Solaris, etc. under a wide variety of build environments, machine architectures, and configurations.
 
@@ -142,7 +142,7 @@ parts:
     build-packages:
       - curl
       - git
-    override-pull: |
+    override-pull: | #!bash
     
       craftctl default
 
@@ -151,7 +151,7 @@ parts:
       
       rm -rf $CRAFT_PART_SRC/{,.[!.],..?}*
       git clone -b v$src_version --depth=1 --recurse-submodules https://github.com/AviSynth/AviSynthPlus.git .
-    override-prime: |
+    override-prime: | #!bash
     
       craftctl default
       
@@ -177,7 +177,7 @@ parts:
       - libnuma-dev
       - to amd64:
         - nasm
-    override-pull: |
+    override-pull: | #!bash
     
       craftctl default
 
@@ -186,16 +186,21 @@ parts:
       
       rm -rf $CRAFT_PART_SRC/{,.[!.],..?}*
       git clone -b $src_version --depth=1 --recurse-submodules https://github.com/Multicorewareinc/x265.git .
-    override-build: |
+    override-build: | #!bash
     
       craftctl default
       
       # ===========
-      # x265 is a multilib of 8- 10- and 12-bit which needs to be concatenate
+      # x265 is a multilib of 8- 10- and 12-bit which is managed by ENABLE_MULTILIB (needed to be concatenate before release 4.4)
       
       # ===========
       # Prepare Source
       SRC="$CRAFT_PART_SRC/source" # code is in sub-dir source
+      
+      # /!\ Temp fix of x265 error with ppc64el x Altivec
+      if [ "$CRAFT_ARCH_BUILD_FOR" = "ppc64el" ]; then
+        sed -i -e 's/set(CMAKE_CXX_EXTENSIONS OFF)/set(CMAKE_CXX_EXTENSIONS ON)/' "$SRC/CMakeLists.txt"
+      fi
       
       # ===========
       # Prepare output
@@ -203,92 +208,36 @@ parts:
       LIBDIR="lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR"
       INCLUDEDIR="include" # hard-coded in 'x265.pc.in'
 
-      # - Make build dirs
-      mkdir -p "$CRAFT_PART_BUILD/8bit"
-      mkdir -p "$CRAFT_PART_BUILD/10bit"
-      mkdir -p "$CRAFT_PART_BUILD/12bit"
-      
       # ===========
-      # 12-bit compilation
+      # Nested multilib arguments
+      # MULTILIB_CMAKE_ARGS applies only to 10-bit and 12-bit sub-builds.
       
       case "$CRAFT_ARCH_BUILD_FOR" in
-        ppc64el) EXTRA_CONF="-DENABLE_ALTIVEC=OFF" ;; # Fails to build if not specified (matches ubuntu official build)
-        *) EXTRA_CONF="" ;;
+        ppc64el)
+          MULTILIB_ARGS="-DENABLE_ALTIVEC=OFF" ;; # Fails to build if not specified (matches ubuntu official build)
+        *)
+          MULTILIB_ARGS="" ;;
       esac
-
-      cmake -S "$SRC" -B "$CRAFT_PART_BUILD/12bit" -G Ninja \
-        -DCMAKE_BUILD_TYPE=Release \
-        -DCMAKE_INSTALL_PREFIX=/usr \
-        -DLIB_INSTALL_DIR="$LIBDIR" \
-        -DHIGH_BIT_DEPTH=ON \
-        -DEXPORT_C_API=OFF \
-        -DENABLE_SHARED=OFF \
-        -DENABLE_CLI=OFF \
-        -DMAIN12=ON ${EXTRA_CONF}
-
-      cmake --build "$CRAFT_PART_BUILD/12bit" --parallel "$CRAFT_PARALLEL_BUILD_COUNT"
       
       # ===========
-      # 10-bit compilation
-      
-      case "$CRAFT_ARCH_BUILD_FOR" in
-        ppc64el) EXTRA_CONF="-DENABLE_ALTIVEC=OFF" ;; # Fails to build if not specified (matches ubuntu official build)
-        *) EXTRA_CONF="" ;;
-      esac
+      # Configure & Build x265
 
-      cmake -S "$SRC" -B "$CRAFT_PART_BUILD/10bit" -G Ninja \
+      cmake -S "$SRC" -B "$CRAFT_PART_BUILD" -G Ninja \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_INSTALL_PREFIX=/usr \
         -DLIB_INSTALL_DIR="$LIBDIR" \
-        -DHIGH_BIT_DEPTH=ON \
-        -DEXPORT_C_API=OFF \
-        -DENABLE_SHARED=OFF \
-        -DENABLE_CLI=OFF ${EXTRA_CONF}
-
-      cmake --build "$CRAFT_PART_BUILD/10bit" --parallel "$CRAFT_PARALLEL_BUILD_COUNT"
-      
-      # ===========
-      # 8-bit compilation
-      
-      # - Recover 10 & 12 bits libs
-      ln -sf ../10bit/libx265.a "$CRAFT_PART_BUILD/8bit/libx265_main10.a"
-      ln -sf ../12bit/libx265.a "$CRAFT_PART_BUILD/8bit/libx265_main12.a"
-      
-      # - Compile
-      cmake -S "$SRC" -B "$CRAFT_PART_BUILD/8bit" -G Ninja \
-        -DCMAKE_BUILD_TYPE=Release \
-        -DCMAKE_INSTALL_PREFIX=/usr \
-        -DLIB_INSTALL_DIR="$LIBDIR" \
-        -DEXTRA_LIB="x265_main10.a;x265_main12.a" \
-        -DEXTRA_LINK_FLAGS=-L. \
-        -DLINKED_10BIT=ON \
-        -DLINKED_12BIT=ON \
+        -DENABLE_MULTILIB=ON \
         -DENABLE_SHARED=ON \
-        -DENABLE_CLI=ON
+        -DENABLE_CLI=ON \
+        -DMULTILIB_CMAKE_ARGS="$MULTILIB_ARGS"
 
-      cmake --build "$CRAFT_PART_BUILD/8bit" --parallel "$CRAFT_PARALLEL_BUILD_COUNT"
-
-      # ===========
-      # Combine static libraries (GNU ar)
-      
-      cd "$CRAFT_PART_BUILD/8bit"
-
-      mv libx265.a libx265_main.a
-
-      ar -M <<EOF
-      CREATE libx265.a
-      ADDLIB libx265_main.a
-      ADDLIB libx265_main10.a
-      ADDLIB libx265_main12.a
-      SAVE
-      END
-      EOF
+      cmake --build "$CRAFT_PART_BUILD" --parallel "$CRAFT_PARALLEL_BUILD_COUNT"
       
       # ===========
       # Install final multilib build
 
-      DESTDIR="$CRAFT_PART_INSTALL" cmake --install "$CRAFT_PART_BUILD/8bit"
-    override-prime: |
+      DESTDIR="$CRAFT_PART_INSTALL" cmake --install "$CRAFT_PART_BUILD"
+    override-prime: | #!bash
     
       craftctl default
       
@@ -316,7 +265,7 @@ parts:
       - ninja-build
       - to amd64:
         - nasm
-    override-pull: |
+    override-pull: | #!bash
     
       craftctl default
 
@@ -325,7 +274,7 @@ parts:
       
       rm -rf $CRAFT_PART_SRC/{,.[!.],..?}*
       git clone -b $src_version --depth=1 --recurse-submodules https://code.videolan.org/videolan/dav1d.git .
-    override-prime: |
+    override-prime: | #!bash
     
       craftctl default
       
@@ -342,7 +291,7 @@ parts:
     build-packages:
       - curl
       - git
-    override-pull: |
+    override-pull: | #!bash
     
       craftctl default
 
@@ -351,7 +300,7 @@ parts:
       
       rm -rf $CRAFT_PART_SRC/{,.[!.],..?}*
       git clone -b v$src_version --depth=1 --recurse-submodules https://github.com/GPUOpen-LibrariesAndSDKs/AMF.git .
-    override-build: |
+    override-build: | #!bash
     
       rm -rf "$CRAFT_PART_INSTALL/include/AMF"
       mkdir -p "$CRAFT_PART_INSTALL/include/AMF"
@@ -365,7 +314,7 @@ parts:
       - amf
     source: .
     plugin: autotools
-    override-build: |
+    override-build: | #!bash
     
       craftctl default
       
@@ -564,7 +513,7 @@ parts:
       
       make -j $(nproc)
       make DESTDIR="$CRAFT_PART_INSTALL" install
-    override-pull: |
+    override-pull: | #!bash
       
       craftctl default
 
@@ -929,12 +878,16 @@ parts:
       - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_crc_cord_state.so*
       - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_crc32c.so*
       - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_crc_internal.so*
-      # /!\ Keep libavisynth.so* (dynamically loaded)
+      
+  lint:
+    ignore:
+      - library:
+        - usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libavisynth.so* # /!\ Keep libavisynth.so* (dynamically loaded)
       
   scripts:
     plugin: nil
     source: snap/scripts
-    override-build: |
+    override-build: | #!bash
     
       set -x
       ARCH_TRIPLETS=( ${CRAFT_ARCH_TRIPLET_BUILD_FOR} )
