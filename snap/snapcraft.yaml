@@ -879,11 +879,6 @@ parts:
       - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_crc32c.so*
       - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libabsl_crc_internal.so*
       
-  lint:
-    ignore:
-      - library:
-        - usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libavisynth.so* # /!\ Keep libavisynth.so* (dynamically loaded)
-      
   scripts:
     plugin: nil
     source: snap/scripts
@@ -894,4 +889,9 @@ parts:
       mkdir -p "$CRAFT_PART_INSTALL/bin"
       sed -e "s|@ARCH_TRIPLETS@|${ARCH_TRIPLETS[*]}|g" "$CRAFT_PART_SRC/bin/ffmpeg-init.in" > "$CRAFT_PART_INSTALL/bin/ffmpeg-init"
       chmod +rx "$CRAFT_PART_INSTALL/bin/ffmpeg-init"
+      
+lint:
+  ignore:
+    - library:
+        - usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libavisynth.so* # /!\ Keep libavisynth.so* (dynamically loaded)
       
